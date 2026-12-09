@@ -1,0 +1,385 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Office Operating Calendar</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#19283c;background:#f4f6fa;--ink:#122b2c;--brand:#14695a;--line:#dce4e8}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:9px;background:white;color:inherit;padding:.55rem .85rem}button:hover{border-color:var(--brand)}button.primary{background:var(--brand);color:white;border-color:var(--brand)}header{background:var(--ink);color:white;padding:18px max(24px,calc((100vw - 1300px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}header strong{font-size:1.17rem}header small{color:#b6dcd2}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:25px}nav button[aria-current=true]{background:#d7eee6;border-color:#9eccbd;color:#105648;font-weight:700}main{max-width:1300px;margin:auto;padding:25px}.hero{background:linear-gradient(115deg,#132f30,#166454);color:white;border-radius:18px;padding:25px 30px;margin-bottom:24px}.hero p{color:#cce9e1;margin-bottom:0}.bar,.sectionhead{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(1.65rem,4vw,2.45rem);margin-bottom:7px}h2{font-size:1.25rem;margin-bottom:0}h3{font-size:1rem}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:20px}.card,.panel{background:white;border:1px solid var(--line);border-radius:13px;padding:16px}.panel{margin-bottom:18px}.card strong{display:block;font-size:1.65rem;margin-top:8px}.muted,small{color:#536778}.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:10px 12px;border-bottom:1px solid #e4e9ed;vertical-align:top}th{background:#edf3f4;white-space:nowrap;font-size:.89rem}td small{display:block}.badge{display:inline-block;white-space:nowrap;background:#e8eff6;padding:3px 8px;border-radius:20px;font-size:.82rem}.done{background:#d8f2e4;color:#215b42}.risk{background:#ffe5e2;color:#8a2922}.active{background:#fff0cd;color:#674808}input,select,textarea{padding:8px;border:1px solid #b9c9cf;border-radius:8px;background:white;color:inherit;max-width:100%}label{display:grid;gap:5px;font-size:.9rem}dialog{width:min(620px,96vw);border:0;border-radius:16px;padding:24px;box-shadow:0 12px 70px #1237}dialog::backdrop{background:#142b38a0}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}.wide{grid-column:1/-1}.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.calendar{display:grid;grid-template-columns:repeat(7,minmax(95px,1fr));min-width:665px;gap:4px}.day{min-height:98px;background:#f3f7f7;padding:7px;border-radius:6px;overflow-wrap:anywhere}.day.today{outline:2px solid #379685;outline-offset:-2px}.day button{display:block;width:100%;text-align:left;padding:3px;margin-top:4px;border:none;background:#dceee7;font-size:.79rem}.empty{padding:24px;color:#536778;text-align:center}.link{background:none;border:0;padding:0;text-align:left;color:#126656;font-weight:650}.note{margin:12px 0;color:#536778}.danger{color:#982e26}progress{width:75px;accent-color:var(--brand)}#notice{position:fixed;bottom:15px;right:15px;max-width:min(430px,90vw);background:#152f30;color:white;padding:12px 18px;border-radius:10px;z-index:3}#notice:empty{display:none}@media(max-width:600px){main{padding:14px}header{padding:14px}.hero{padding:20px}.fields{grid-template-columns:1fr}.bar{align-items:stretch}}@media print{header,nav,.no-print,button,dialog,#notice{display:none!important}main{padding:0}.hero{color:#123;background:white;padding:0}.hero p{color:#456}.panel,.card{break-inside:avoid}.table{overflow:visible}th,td{padding:5px;font-size:10px}body{background:white}}
+</style></head><body>
+<header><strong>◫ &nbsp; Office Operating Calendar</strong><small>Project workspace</small></header>
+<main><nav aria-label="Views" id="nav"></nav><section class="hero"><h1 id="title"></h1><p id="subtitle"></p></section><div id="screen"></div></main>
+<dialog id="editor"><form id="form"></form></dialog><div id="notice" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const key='office-operating-calendar-v1';
+const empty=()=>({version:1,projects:[],tasks:[],logs:[],imports:[],hours:7});
+let db;
+try{db=JSON.parse(localStorage.getItem(key))||empty()}catch{db=empty()}
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const id=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+const tabs=['Overview','Calendar','Projects','Tasks','Time log','Revenue','Management','Data'];
+const descriptions=['Current workload, deadlines and actual time across your projects.','See task deadlines, project targets and logged work by day.','Maintain project dates, stages and allocated effort.','Track planned activities, deadlines, status and completion.','Record day-to-day work and review actual hours by project.','Compare planned revenue, actual revenue and effort cost in LKR.','Present project stages, current progress and pending activities.','Import your Activity Plan workbook and back up your workspace.'];
+const stages=['Unreviewed','Upcoming','Ongoing','On hold','Completed'];
+const states=['Upcoming','In progress','Blocked','Completed'];
+let view='Overview', filter='', status='', from='', to='', month=today().slice(0,7), page=0;
+let timer;
+function notify(message){$('notice').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',6500)}
+function commit(next){try{localStorage.setItem(key,JSON.stringify(next));db=next;return true}catch{notify('Could not save in this browser. Check storage availability.');return false}}
+const project=p=>db.projects.find(x=>x.id===p);
+const pname=p=>esc(project(p)?.name||'—');
+const num=x=>Number(x)||0;
+const fmt=x=>x==null||x===''?'—':new Intl.NumberFormat('en-LK',{maximumFractionDigits:2}).format(x);
+const signed=x=>x==null?'—':(x>0?'+':'')+fmt(x);
+const delta=(planned,actual)=>planned==null||actual==null?null:actual-planned;
+const within=date=>(!from||date>=from)&&(!to||date<=to);
+const minutes=(start,end)=>{const parse=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};return ((parse(end)-parse(start))+1440)%1440};
+const actual=(p,period=false)=>db.logs.filter(l=>l.project===p&&(!period||within(l.date))).reduce((sum,l)=>sum+num(l.minutes),0)/60;
+const isLate=t=>t.status!=='Completed'&&t.due&&t.due<today();
+const badge=(s,late=false)=>'<span class="badge '+(late||s==='Blocked'?'risk':s==='Completed'?'done':s==='Ongoing'||s==='In progress'||s==='On hold'?'active':'')+'">'+esc(s)+'</span>'+(late?' <span class="badge risk">Overdue</span>':'');
+const btn=(label,action,primary=false)=>'<button type="button" data-act="'+action+'"'+(primary?' class="primary"':'')+'>'+label+'</button>';
+const link=(label,action)=>'<button type="button" class="link" data-act="'+action+'">'+label+'</button><span class="print-label" hidden>'+label+'</span>';
+const options=(arr,v)=>arr.map(o=>{const [k,t]=Array.isArray(o)?o:[o,o];return '<option value="'+esc(k)+'"'+(k===v?' selected':'')+'>'+esc(t)+'</option>'}).join('');
+const projectOptions=()=>db.projects.map(p=>[p.id,p.name]).sort((a,b)=>a[1].localeCompare(b[1]));
+const table=(headers,rows)=>rows.length?'<div class="table"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">No matching records.</div>';
+const panel=(title,body)=>'<section class="panel"><div class="sectionhead"><h2>'+title+'</h2></div>'+body+'</section>';
+const cards=items=>'<div class="cards">'+items.map(([label,value])=>'<div class="card"><span class="muted">'+label+'</span><strong>'+value+'</strong></div>').join('')+'</div>';
+const pick=(p)=>!filter||p===filter;
+const taskSort=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999');
+const taskTable=rows=>table(['Activity','Project','Deadline','Completed','Status','Progress','Comments'],rows.map(t=>[link(esc(t.name),'tasks:'+t.id),pname(t.project),esc(t.due||'—'),esc(t.completed||'—'),badge(t.status,isLate(t)),num(t.progress)+'%',esc(t.notes||'—')]));
+const projectFilter=()=>'<label>Project<select id="projectFilter">'+options([['','All projects'],...projectOptions()],filter)+'</select></label>';
+const dateFilters=()=>'<label>From<input type="date" id="from" value="'+from+'"></label><label>To<input type="date" id="to" value="'+to+'"></label>';
+const toolbar=(left,right)=>'<div class="bar no-print"><div class="filters">'+left+'</div><div class="actions">'+right+'</div></div>';
+function go(next){view=next;filter='';status='';from='';to='';page=0;render()}
+function render(){
+ $('nav').innerHTML=tabs.map(t=>'<button type="button" data-act="go:'+t+'" aria-current="'+(view===t)+'">'+t+'</button>').join('');
+ $('title').textContent=view==='Overview'?'Work at a glance':view==='Management'?'Management summary':view;
+ $('subtitle').textContent=descriptions[tabs.indexOf(view)];
+ const projects=db.projects.filter(p=>pick(p.id));
+ const tasks=db.tasks.filter(t=>pick(t.project)).sort(taskSort);
+ const logs=db.logs.filter(l=>pick(l.project)&&within(l.date)).sort((a,b)=>(b.date+b.start).localeCompare(a.date+a.start));
+ const pending=tasks.filter(t=>t.status!=='Completed');
+ const projectRows=ps=>ps.map(p=>{
+  const entries=db.tasks.filter(t=>t.project===p.id);
+  const complete=entries.filter(t=>t.status==='Completed').length;
+  const progress=entries.length?Math.round(entries.reduce((s,t)=>s+num(t.progress),0)/entries.length):null;
+  return [link(esc(p.name),'detail:'+p.id),badge(p.status),esc(p.start||'—'),esc(p.due||'—'),entries.length?complete+' / '+entries.length+' · '+progress+'%':'—',esc(p.notes||'—')];
+ });
+ let html='';
+ if(view==='Overview'){
+  html=toolbar('',btn('Import workbook','go:Data')+btn('+ New task','tasks:new',true));
+  html+=cards([['Ongoing projects',projects.filter(p=>p.status==='Ongoing').length],['Open tasks',pending.length],['Overdue tasks',pending.filter(isLate).length],['Hours logged',fmt(logs.reduce((s,l)=>s+l.minutes,0)/60)]]);
+  html+=panel('Upcoming deadlines',taskTable(pending.filter(t=>t.due&&t.due>=today()).slice(0,8)));
+  html+=panel('Needs attention',taskTable(pending.filter(t=>isLate(t)||t.status==='Blocked').slice(0,8)));
+  html+=panel('Time by project',table(['Project','Actual hours','Actual workdays'],projects.map(p=>[p,actual(p.id)]).filter(([,h])=>h>0).sort((a,b)=>b[1]-a[1]).map(([p,h])=>[link(esc(p.name),'detail:'+p.id),fmt(h),fmt(h/db.hours)])));
+ }
+ if(view==='Projects'){
+  html=toolbar('<label>Stage<select id="statusFilter">'+options([['','All stages'],...stages],status)+'</select></label>',btn('+ New project','projects:new',true));
+  html+=panel('Project portfolio',table(['Project','Stage','Start','Target','Tasks done · progress','Comments'],projectRows(projects.filter(p=>!status||p.status===status))));
+ }
+ if(view==='Tasks'){
+  html=toolbar(projectFilter()+'<label>Status<select id="statusFilter">'+options([['','All statuses'],...states,'Overdue'],status)+'</select></label>',btn('+ New task','tasks:new',true));
+  html+=panel('Project activities',taskTable(tasks.filter(t=>!status||(status==='Overdue'?isLate(t):t.status===status))));
+ }
+ if(view==='Time log'){
+  html=toolbar(projectFilter()+dateFilters(),btn('Export CSV','csv:logs')+btn('+ Log time','logs:new',true));
+  html+=cards([['Hours in view',fmt(logs.reduce((s,l)=>s+l.minutes,0)/60)],['Entries',logs.length]]);
+  html+=panel('Time variance by project',table(['Project','Planned days','Actual days in view','All-time actual days','All-time variance'],projects.map(p=>[pname(p.id),fmt(p.days),fmt(actual(p.id,true)/db.hours),fmt(actual(p.id)/db.hours),signed(delta(p.days,actual(p.id)/db.hours))])));
+  html+=panel('Daily entries',table(['Date','Project','Activity','Start','End','Hours','Notes'],logs.slice(page*25,(page+1)*25).map(l=>[esc(l.date),pname(l.project),link(esc(l.name),'logs:'+l.id),esc(l.start||'—'),esc(l.end||'—'),fmt(l.minutes/60),esc(l.notes||'—')]))+(logs.length>25?'<div class="bar no-print">'+(page?btn('Previous','page:-1'):'<span></span>')+'<span>Page '+(page+1)+' of '+Math.ceil(logs.length/25)+'</span>'+(logs.length>(page+1)*25?btn('Next','page:1'):'<span></span>')+'</div>':''));
+ }
+ if(view==='Revenue'){
+  const known=projects.filter(p=>p.plan!=null||p.revenue!=null||p.cost!=null||p.sales!=null);
+  const sum=field=>known.some(p=>p[field]!=null)?known.reduce((s,p)=>s+num(p[field]),0):null;
+  const matched=known.filter(p=>p.plan!=null&&p.revenue!=null);
+  html=toolbar(projectFilter(),btn('Export CSV','csv:revenue'));
+  html+=cards([['Planned revenue · LKR',fmt(sum('plan'))],['Actual revenue · LKR',fmt(sum('revenue'))],['Variance on matched projects',signed(matched.length?matched.reduce((s,p)=>s+p.revenue-p.plan,0):null)]]);
+  html+=panel('Revenue and effort cost · LKR','<p class="note">Revenue variance is actual minus planned. Workbook invoiced amounts are used as actual revenue. Blank values stay blank.</p>'+table(['Project','Planned revenue','Actual revenue','Revenue variance','Sales value','Workbook effort cost'],projects.map(p=>[link(esc(p.name),'projects:'+p.id),fmt(p.plan),fmt(p.revenue),signed(delta(p.plan,p.revenue)),fmt(p.sales),fmt(p.cost)])));
+ }
+ if(view==='Management'){
+  html=toolbar(projectFilter(),btn('Export CSV','csv:management')+btn('Print / save PDF','print',true));
+  html+='<p>Project status as of <strong>'+today()+'</strong>'+(filter?' · '+pname(filter):'')+'</p>';
+  html+=cards(stages.map(s=>[s,projects.filter(p=>p.status===s).length]));
+  for(const stage of stages){const group=projects.filter(p=>p.status===stage);if(group.length)html+=panel(stage+' projects',table(['Project','Stage','Start','Target','Tasks done · progress','Comments'],projectRows(group)))}
+  html+=panel('Pending activities and deadlines',taskTable(pending))+panel('Completed activities',taskTable(tasks.filter(t=>t.status==='Completed')));
+ }
+ if(view==='Calendar')html=calendar(projects,tasks,logs);
+ if(view==='Data'){
+  html=panel('Import Activity Plan workbook','<p>The app reads <strong>Daily Task</strong> and <strong>Plan</strong> from your .xlsx file. Imported activity becomes time history. Add upcoming tasks separately.</p><label>Excel workbook<input type="file" id="xlsx" accept=".xlsx"></label>');
+  html+=panel('Backup and restore','<p>Records are saved in this browser. Download a backup to keep a copy or move the workspace to another device.</p>'+btn('Download backup','backup')+'<p></p><label>Restore backup (replaces current records)<input type="file" id="restore" accept=".json"></label>');
+  html+=panel('Workday settings','<label>Hours per workday<input type="number" id="hours" min=".25" max="24" step=".25" value="'+db.hours+'"></label><p></p>'+btn('Save settings','hours'));
+ }
+ $('screen').innerHTML=html;
+}
+function calendar(projects,tasks,logs){
+ const [y,m]=month.split('-').map(Number);
+ const first=new Date(y,m-1,1),lead=(first.getDay()+6)%7,total=new Date(y,m,0).getDate();
+ const dateLabel=n=>month+'-'+String(n).padStart(2,'0');
+ let grid=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<strong>'+d+'</strong>').join('')+'<div></div>'.repeat(lead);
+ for(let n=1;n<=total;n++){
+  const d=dateLabel(n);
+  const items=tasks.flatMap(t=>[...(t.due===d?[btn((t.status==='Completed'?'✓ ':'Due · ')+esc(t.name),'tasks:'+t.id)]:[]),...(t.completed===d&&t.due!==d?[btn('✓ '+esc(t.name),'tasks:'+t.id)]:[])]);
+  const targets=projects.filter(p=>p.due===d).map(p=>btn('Target · '+esc(p.name),'detail:'+p.id));
+  const time=logs.filter(l=>l.date===d);
+  grid+='<div class="day '+(d===today()?'today':'')+'"><strong>'+n+'</strong>'+items.join('')+targets.join('')+(time.length?btn(fmt(time.reduce((s,l)=>s+l.minutes,0)/60)+' h logged','day:'+d):'')+'</div>';
+ }
+ return toolbar(projectFilter(),btn('Previous','month:-1')+btn('Today','month:0')+btn('Next','month:1')+btn('+ New task','tasks:new',true))+panel(first.toLocaleDateString('en-LK',{month:'long',year:'numeric'}),'<div class="table"><div class="calendar">'+grid+'</div></div>');
+}
+function edit(kind,recordId){
+ const item={...db[kind].find(x=>x.id===recordId)};
+ if(kind==='logs'&&item.start&&item.end&&item.minutes===minutes(item.start,item.end))delete item.minutes;
+ if(kind!=='projects'&&!db.projects.length){edit('projects','new');notify('Create a project first, or import your workbook in Data.');return}
+ const isNew=!item.id;
+ const input=(label,k,type='text',attrs='',fallback='')=>'<label>'+label+'<input name="'+k+'" type="'+type+'" value="'+esc(item[k]??fallback)+'" '+attrs+'></label>';
+ const select=(label,k,arr,fallback)=>'<label>'+label+'<select name="'+k+'">'+options(arr,item[k]||fallback)+'</select></label>';
+ const notes='<label class="wide">'+(kind==='logs'?'Notes':'Special comments')+'<textarea name="notes" rows="3">'+esc(item.notes)+'</textarea></label>';
+ const proj=select('Project','project',projectOptions(),filter||projectOptions()[0]?.[0]);
+ let fields;
+ if(kind==='projects')fields=input('Project name','name','text','required')+select('Stage','status',stages,'Upcoming')+input('Start date','start','date')+input('Target date','due','date')+input('Actual completion','completed','date')+input('Planned workdays','days','number','min="0" step="any"')+input('Planned revenue (LKR)','plan','number','step=".01"')+input('Actual revenue (LKR)','revenue','number','step=".01"')+input('Sales value (LKR)','sales','number','step=".01"')+input('Workbook effort cost (LKR)','cost','number','step=".01"')+notes;
+ if(kind==='tasks')fields=input('Activity','name','text','required')+proj+input('Deadline','due','date','required')+input('Actual completion','completed','date')+select('Status','status',states,'Upcoming')+input('Progress (%)','progress','number','required min="0" max="100"',0)+notes;
+ if(kind==='logs')fields=input('Activity','name','text','required')+proj+input('Date','date','date','required',from||today())+input('Start time','start','time')+input('End time','end','time')+input('Duration override (minutes)','minutes','number','min="1" max="1440" step="1"', '')+notes+'<p class="wide muted">Enter start and end, or supply a manual duration to override the calculation.</p>';
+ const singular={projects:'project',tasks:'task',logs:'time entry'}[kind];
+ $('form').innerHTML='<h2 id="editorTitle">'+(isNew?'New ':'Edit ')+singular+'</h2><div class="fields">'+fields+'</div><div class="actions">'+(!isNew?btn('Delete','delete:'+kind+':'+recordId):'')+btn('Cancel','close')+'<button class="primary">Save</button></div>';
+ $('editor').setAttribute('aria-labelledby','editorTitle');
+ if(!$('editor').open)$('editor').showModal();
+ $('form').onsubmit=e=>{
+  e.preventDefault();
+  const data=Object.fromEntries(new FormData(e.target));
+  data.name=data.name.trim();
+  if(!data.name){notify('Enter a name.');return}
+  if(kind==='projects'){
+   if(db.projects.some(p=>p.id!==item.id&&p.name.toLowerCase()===data.name.toLowerCase())){notify('A project with this name already exists.');return}
+   if(data.start&&data.due&&data.due<data.start){notify('The target date must be on or after the start date.');return}
+   for(const k of ['days','plan','revenue','sales','cost'])data[k]=data[k]===''?null:Number(data[k]);
+  }
+  if(kind==='tasks'){
+   data.progress=Number(data.progress);
+   if(data.status==='Completed'){data.status='Completed';data.progress=100;data.completed||=today()}
+   else{data.completed='';if(data.progress===100){notify('Set status to Completed to save 100% progress.');return}}
+  }
+  if(data.status==='Completed')data.completed||=today();
+  if(kind==='projects'&&data.status!=='Completed')data.completed='';
+  if(kind==='logs'){
+   if(Boolean(data.start)!==Boolean(data.end)){notify('Enter both start and end, or leave both blank.');return}
+   data.minutes=Number(data.minutes)||(data.start&&data.end?minutes(data.start,data.end):0);
+   if(!data.minutes){notify('Enter a positive duration.');return}
+  }
+  const updated={...item,...data,id:item.id||id()};
+  const list=isNew?[...db[kind],updated]:db[kind].map(x=>x.id===item.id?updated:x);
+  if(commit({...db,[kind]:list})){$('editor').close();render();notify('Saved.')}
+ };
+}
+function detail(projectId){
+ const p=project(projectId);
+ if(!p)return;
+ const tasks=db.tasks.filter(t=>t.project===p.id).sort(taskSort);
+ const hours=actual(p.id);
+ $('form').innerHTML='<h2 id="editorTitle">'+esc(p.name)+'</h2><p>'+badge(p.status)+' · '+fmt(hours)+' hours logged</p><p>Start '+esc(p.start||'—')+' · Target '+esc(p.due||'—')+' · Completed '+esc(p.completed||'—')+'</p><p>'+esc(p.notes)+'</p>'+panel('Pending activities',taskTable(tasks.filter(t=>t.status!=='Completed')))+panel('Completed activities',taskTable(tasks.filter(t=>t.status==='Completed')))+ '<div class="actions">'+btn('Close','close')+btn('Edit project','projects:'+p.id)+btn('+ Add task','projectTask:'+p.id,true)+'</div>';
+ $('form').onsubmit=e=>e.preventDefault();
+ $('editor').setAttribute('aria-labelledby','editorTitle');
+ if(!$('editor').open)$('editor').showModal();
+}
+function download(name,type,content){
+ const url=URL.createObjectURL(new Blob([content],{type}));
+ const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function csv(kind){
+ const rows=[], ps=db.projects.filter(p=>pick(p.id));
+ if(kind==='logs'){
+  rows.push(['Date','Project','Activity','Start','End','Minutes','Notes']);
+  db.logs.filter(l=>pick(l.project)&&within(l.date)).sort((a,b)=>a.date.localeCompare(b.date)).forEach(l=>rows.push([l.date,project(l.project)?.name,l.name,l.start,l.end,l.minutes,l.notes]));
+ }
+ if(kind==='revenue'){
+  rows.push(['Project','Planned revenue LKR','Actual revenue LKR','Variance LKR','Sales value LKR','Workbook effort cost LKR']);
+  ps.forEach(p=>rows.push([p.name,p.plan,p.revenue,delta(p.plan,p.revenue),p.sales,p.cost]));
+ }
+ if(kind==='management'){
+  rows.push(['Project','Project stage','Start','Target','Project completed','Project comments','Activity','Task status','Deadline','Actual completion','Progress %','Overdue','Task comments']);
+  for(const p of ps){
+   const base=[p.name,p.status,p.start,p.due,p.completed,p.notes];
+   const tasks=db.tasks.filter(t=>t.project===p.id).sort(taskSort);
+   if(!tasks.length)rows.push(base);
+   tasks.forEach(t=>rows.push([...base,t.name,t.status,t.due,t.completed,t.progress,isLate(t)?'Yes':'No',t.notes]));
+  }
+ }
+ const width=rows[0].length;
+ const quote=v=>'"'+String(typeof v==='string'&&/^[\s]*[=+@-]/.test(v)?"'"+v:v??'').replaceAll('"','""')+'"';
+ download(kind+'-'+today()+'.csv','text/csv;charset=utf-8','\uFEFF'+rows.map(r=>Array.from({length:width},(_,i)=>quote(r[i])).join(',')).join('\r\n'));
+}
+document.addEventListener('click',e=>{
+ const action=e.target.closest('[data-act]')?.dataset.act;
+ if(!action)return;
+ const [cmd,value,recordId]=action.split(':');
+ if(cmd==='go')go(value);
+ if(cmd==='close')$('editor').close();
+ if(['tasks','projects','logs'].includes(cmd))edit(cmd,value);
+ if(cmd==='detail')detail(value);
+ if(cmd==='projectTask'){go('Tasks');filter=value;render();edit('tasks','new')}
+ if(cmd==='page'){page+=Number(value);render()}
+ if(cmd==='month'){
+  const [y,m]=month.split('-').map(Number);
+  month=value==='0'?today().slice(0,7):new Date(Date.UTC(y,m-1+Number(value),1)).toISOString().slice(0,7);
+  render();
+ }
+ if(cmd==='day'){const p=filter;go('Time log');filter=p;from=to=value;render()}
+ if(cmd==='print')window.print();
+ if(cmd==='csv')csv(value);
+ if(cmd==='backup')download('office-calendar-backup-'+today()+'.json','application/json',JSON.stringify(db,null,2));
+ if(cmd==='hours'){
+  const h=Number($('hours').value);
+  if(h<.25||h>24){notify('Enter between 0.25 and 24 hours.');return}
+  if(commit({...db,hours:h})){render();notify('Workday settings saved.')}
+ }
+ if(cmd==='delete'){
+  if(value==='projects'&&[...db.logs,...db.tasks].some(r=>r.project===recordId)){notify('Move or delete related tasks and time entries first.');return}
+  if(confirm('Delete this record?')&&commit({...db,[value]:db[value].filter(x=>x.id!==recordId)})){$('editor').close();page=0;render();notify('Record deleted.')}
+ }
+});
+document.addEventListener('change',async e=>{
+ const el=e.target;
+ if(el.id==='projectFilter')filter=el.value;
+ else if(el.id==='statusFilter')status=el.value;
+ else if(el.id==='from'){from=el.value;if(to&&from>to)to=from}
+ else if(el.id==='to'){to=el.value;if(from&&to<from)from=to}
+ else if(el.id==='xlsx'&&el.files[0]){
+  el.disabled=true;
+  try{await importWorkbook(el.files[0])}catch(err){notify(err.message||'Unable to import this workbook.')}
+  finally{el.disabled=false;el.value=''}
+  return;
+ }else if(el.id==='restore'&&el.files[0]){
+  try{
+   const next=JSON.parse(await el.files[0].text());
+   validateBackup(next);
+   if(confirm('Replace the current workspace with this backup?')&&commit(next)){render();notify('Backup restored.')}
+  }catch{notify('This is not a valid Office Operating Calendar backup.')}
+  el.value='';return;
+ }else if(el.name==='status'&&el.value==='Completed'){
+  if(el.form.elements.progress)el.form.elements.progress.value=100;
+  el.form.elements.completed.value||=today();
+  return;
+ }else return;
+ page=0;render();$(el.id)?.focus();
+});
+function validateBackup(next){
+ const safeId=v=>typeof v==='string'&&/^[a-z0-9-]+$/i.test(v);
+ const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+ const clock=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+ const optionalDate=v=>v==null||v===''||date(v);
+ const numeric=v=>v==null||Number.isFinite(v);
+ const validList=list=>Array.isArray(list)&&list.every(r=>r&&safeId(r.id)&&typeof r.name==='string'&&r.name.trim())&&new Set(list.map(r=>r.id)).size===list.length;
+ if(next?.version!==1||!Number.isFinite(next.hours)||next.hours<.25||next.hours>24||!Array.isArray(next.imports)||!['projects','tasks','logs'].every(k=>validList(next[k])))throw Error();
+ const ids=new Set(next.projects.map(p=>p.id));
+ if(!next.projects.every(p=>stages.includes(p.status)&&[p.start,p.due,p.completed].every(optionalDate)&&[p.days,p.plan,p.revenue,p.sales,p.cost].every(numeric)))throw Error();
+ if(!next.tasks.every(t=>ids.has(t.project)&&states.includes(t.status)&&date(t.due)&&optionalDate(t.completed)&&Number.isFinite(t.progress)&&t.progress>=0&&t.progress<=100))throw Error();
+ if(!next.logs.every(l=>ids.has(l.project)&&date(l.date)&&(!l.start||clock(l.start))&&(!l.end||clock(l.end))&&Number.isInteger(l.minutes)&&l.minutes>0&&l.minutes<=1440))throw Error();
+}
+// Read just the workbook XML needed for this importer. No data leaves the browser.
+async function workbookRows(file){
+ if(file.size>25*1024*1024)throw Error('Choose a workbook under 25 MB.');
+ const buffer=await file.arrayBuffer(), bytes=new Uint8Array(buffer), zip=new DataView(buffer);
+ let end=bytes.length-22;
+ while(end>=Math.max(0,bytes.length-65557)&&zip.getUint32(end,true)!==0x06054b50)end--;
+ if(end<0||end<bytes.length-65557)throw Error('Choose a valid .xlsx workbook.');
+ const entries=new Map(), decoder=new TextDecoder();
+ let offset=zip.getUint32(end+16,true);
+ const count=zip.getUint16(end+10,true);
+ for(let i=0;i<count;i++){
+  if(zip.getUint32(offset,true)!==0x02014b50)throw Error('Could not read this workbook archive.');
+  const length=zip.getUint16(offset+28,true), extra=zip.getUint16(offset+30,true), comment=zip.getUint16(offset+32,true);
+  const name=decoder.decode(bytes.subarray(offset+46,offset+46+length));
+  entries.set(name,{method:zip.getUint16(offset+10,true),size:zip.getUint32(offset+20,true),expanded:zip.getUint32(offset+24,true),local:zip.getUint32(offset+42,true)});
+  offset+=46+length+extra+comment;
+ }
+ const xml=async path=>{
+  const entry=entries.get(path);
+  if(!entry||entry.expanded>30*1024*1024)throw Error('A required workbook sheet is missing or too large.');
+  const {local,size,method}=entry;
+  const start=local+30+zip.getUint16(local+26,true)+zip.getUint16(local+28,true);
+  let contents=bytes.subarray(start,start+size);
+  if(method===8){
+   const stream=new Blob([contents]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+   contents=new Uint8Array(await new Response(stream).arrayBuffer());
+  }else if(method!==0)throw Error('Unsupported workbook compression.');
+  const doc=new DOMParser().parseFromString(decoder.decode(contents),'application/xml');
+  if(doc.querySelector('parsererror'))throw Error('This workbook contains unreadable XML.');
+  return doc;
+ };
+ const elements=(doc,tag)=>Array.from(doc.getElementsByTagNameNS('*',tag));
+ const textRuns=node=>elements(node,'t').map(t=>t.textContent).join('');
+ const book=await xml('xl/workbook.xml');
+ const rels=new Map(elements(await xml('xl/_rels/workbook.xml.rels'),'Relationship').map(el=>[el.getAttribute('Id'),el.getAttribute('Target')]));
+ const shared=entries.has('xl/sharedStrings.xml')?elements(await xml('xl/sharedStrings.xml'),'si').map(textRuns):[];
+ const rows=async name=>{
+  const sheet=elements(book,'sheet').find(el=>el.getAttribute('name').trim().toLowerCase()===name.toLowerCase());
+  if(!sheet)return [];
+  const target=rels.get(sheet.getAttribute('r:id'));
+  if(!target)throw Error('Could not locate the '+name+' sheet.');
+  const path=new URL(target,'https://workbook.invalid/xl/').pathname.slice(1);
+  return elements(await xml(path),'row').map(row=>{
+   const cells={};
+   for(const cell of elements(row,'c')){
+    const column=cell.getAttribute('r').replace(/\d/g,'');
+    const type=cell.getAttribute('t');
+    const raw=elements(cell,'v')[0]?.textContent;
+    cells[column]=type==='s'?shared[Number(raw)]:type==='inlineStr'?textRuns(cell):type==='e'||raw==null?null:type==='str'||type==='d'?raw:Number(raw);
+   }
+   return cells;
+  });
+ };
+ const adjusted=elements(book,'workbookPr')[0]?.getAttribute('date1904');
+ return {daily:await rows('Daily Task'),plan:await rows('Plan'),date1904:adjusted==='1'||adjusted==='true'};
+}
+async function importWorkbook(file){
+ const {daily,plan,date1904}=await workbookRows(file);
+ if(daily[0]?.A!=='Date'||daily[0]?.B!=='Project'||daily[0]?.C!=='Task')throw Error('The Daily Task sheet needs Date, Project and Task in columns A, B and C.');
+ const next=structuredClone(db);
+ const known=new Map(next.projects.map(p=>[p.name.toLowerCase(),p]));
+ const getProject=name=>{
+  const k=name.toLowerCase();
+  if(!known.has(k)){
+   const p={id:id(),name,status:'Unreviewed'};known.set(k,p);next.projects.push(p);
+  }
+  return known.get(k);
+ };
+ const money=v=>typeof v==='number'&&Number.isFinite(v)?Math.round(v*100)/100:null;
+ let planned=0;
+ if(plan[0]?.B==='Total Man Days'){
+  for(const row of plan.slice(2)){
+   const name=typeof row.A==='string'?row.A.trim():'';
+   if(!name)break;
+   const p=getProject(name);
+   const values={days:money(row.B),sales:money(row.D),cost:money(row.E),plan:money(row.G),revenue:money(row.H)};
+   for(const [k,v] of Object.entries(values))if(p[k]==null&&v!=null)p[k]=v;
+   planned++;
+  }
+ }
+ const dateValue=v=>{
+  if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v))return v.slice(0,10);
+  if(typeof v!=='number'||v<1||v>2958465)return '';
+  return new Date(Date.UTC(date1904?1904:1899,date1904?0:11,date1904?1:30)+Math.floor(v)*86400000).toISOString().slice(0,10);
+ };
+ const timeValue=v=>{
+  if(typeof v==='string'&&/^\d{1,2}:\d{2}(:\d{2})?$/.test(v))return v.split(':').slice(0,2).map(n=>n.padStart(2,'0')).join(':');
+  if(typeof v!=='number'||v<0)return '';
+  const min=Math.round((v%1)*1440)%1440;
+  return [Math.floor(min/60),min%60].map(n=>String(n).padStart(2,'0')).join(':');
+ };
+ let added=0, skipped=0, repeated=0;
+ const past=new Set(next.imports), occurrences=new Map();
+ for(const r of daily.slice(1)){
+  if(!r.A&&!r.B&&!r.C)continue;
+  const date=dateValue(r.A),name=String(r.B??'').trim(),activity=String(r.C??'').trim();
+  if(!date||!name){skipped++;continue}
+  const p=getProject(name);
+  const start=timeValue(r.D),end=timeValue(r.E);
+  const duration=start&&end?minutes(start,end):typeof r.F==='number'?Math.round(r.F*1440):0;
+  if(!activity||duration<=0||duration>1440){skipped++;continue}
+  const signature=JSON.stringify([date,name.toLowerCase(),activity,start,end,duration]);
+  const occurrence=(occurrences.get(signature)||0)+1;occurrences.set(signature,occurrence);
+  const importKey=signature+'#'+occurrence;
+  if(past.has(importKey)){repeated++;continue}
+  next.logs.push({id:id(),project:p.id,date,name:activity,start:start&&end?start:'',end:start&&end?end:'',minutes:duration,notes:''});
+  next.imports.push(importKey);added++;
+ }
+ if(commit(next)){
+  render();notify('Imported '+added+' time entries and read '+planned+' plan rows. '+repeated+' already imported, '+skipped+' incomplete or zero-duration rows.');
+ }
+}
+render();
+</script><style>@media print{.print-label[hidden]{display:inline!important}}</style></body></html>
